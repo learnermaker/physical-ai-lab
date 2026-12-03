@@ -298,7 +298,7 @@
 <header>
   <p class="eyebrow">For participants and self-guided learners</p>
   <h1>Physical AI Lab<br>Setup Guide</h1>
-  <p class="sub">Everything you need to go from a fresh machine to running the lab hub — usually under 15 minutes.</p>
+  <p class="sub">Everything you need to go from a fresh machine to running the lab hub — usually under 15 minutes. <strong>Docker is the recommended route</strong> (no Python install needed).</p>
   <span class="by">Written by Jim Seelan</span>
 </header>
 
@@ -320,8 +320,9 @@
 
 <!-- ── TABS ──────────────────────────────────────────────────── -->
 <div class="tabs">
+  <button class="tab-btn active" onclick="showTab('docker')">Docker Setup</button>
   <button class="tab-btn" onclick="showTab('day')">Start the Lab</button>
-  <button class="tab-btn active" onclick="showTab('quick')">Quick Start</button>
+  <button class="tab-btn" onclick="showTab('quick')">Quick Start</button>
   <button class="tab-btn" onclick="showTab('manual')">Manual Setup</button>
   <button class="tab-btn" onclick="showTab('maclinux')">Mac &amp; Linux</button>
   <button class="tab-btn" onclick="showTab('trouble')">Troubleshooting</button>
@@ -329,11 +330,102 @@
 
 
 <!-- ════════════════════════════════════════════════════════════
+     DOCKER SETUP (recommended)
+════════════════════════════════════════════════════════════ -->
+<div id="tab-docker" class="tab-panel active">
+
+  <p>The recommended route: everything (Python 3.12, PyTorch CPU, MediaPipe, MuJoCo, Gymnasium, Stable-Baselines3, FastAPI) runs inside one container. You only install <strong>Docker Desktop</strong> — no Python, no pip packages. Your notebooks, edits and downloaded models stay in the repo folder.</p>
+
+  <h2>Before you start</h2>
+  <ul class="check">
+    <li>Windows 10/11, macOS (Intel or Apple Silicon), or Ubuntu/Linux</li>
+    <li><a href="https://www.docker.com/products/docker-desktop/" target="_blank">Docker Desktop</a> installed and running (includes Compose v2 — check with <code>docker compose version</code>)</li>
+    <li>Chrome or Edge browser — Firefox won't work for the hub (MediaPipe needs SharedArrayBuffer)</li>
+    <li>Internet connection — about 1.5 GB on first pull, then ~11 MB of models</li>
+    <li>~3 GB free disk space</li>
+  </ul>
+
+  <h2>Steps</h2>
+  <ol class="steps">
+    <li>
+      <div>
+        <div class="step-title">Get the repository</div>
+        <p>Clone it with Git, or download the ZIP from GitHub and unzip it somewhere sensible.</p>
+        <pre><code><span class="kw">git clone</span> https://github.com/learnermaker/physical-ai-lab.git
+<span class="kw">cd</span> physical-ai-lab</code></pre>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div class="step-title">Start Docker Desktop, then launch the lab</div>
+        <p>Make sure the whale icon says <strong>Running</strong> (on Linux, <code>docker info</code> should succeed).</p>
+        <pre><code><span class="c"># Windows — double-click docker-start.bat</span>
+<span class="c"># macOS / Linux —</span>
+<span class="kw">chmod +x</span> docker-start.sh docker-stop.sh
+<span class="kw">./docker-start.sh</span></code></pre>
+        <div class="note info">
+          <strong>What the launcher does</strong>
+          Checks Docker + Compose, downloads model assets if missing (skips what exists), builds the image if needed, starts the container, waits until the backend answers, then opens the browser. First run takes a few minutes; later starts are under a minute.
+        </div>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div class="step-title">Open the hub</div>
+        <p>Go to <a href="http://localhost:8000" target="_blank">http://localhost:8000</a> in Chrome or Edge. Allow camera access when Module 1 asks — the <strong>browser</strong> uses your webcam directly (nothing to configure in Docker). No camera? Use the <strong>Demo video</strong> button instead.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div class="step-title">Get a Gemini API key <span class="tag opt">optional</span></div>
+        <p>Module 5 works without a key (cached fallback responses), but live inference is more interesting. Get a free key at <a href="https://aistudio.google.com/" target="_blank">aistudio.google.com</a>, then:</p>
+        <pre><code><span class="kw">copy</span> .env.example .env
+<span class="c"># Edit .env and set GEMINI_API_KEY=..., then:</span>
+<span class="kw">docker compose restart</span> lab</code></pre>
+      </div>
+    </li>
+  </ol>
+
+  <h2>Daily use</h2>
+  <table>
+    <thead><tr><th>Task</th><th>Command</th></tr></thead>
+    <tbody>
+      <tr><td>Start</td><td><code>docker-start.bat</code> (Win) or <code>./docker-start.sh</code> (Mac/Linux)</td></tr>
+      <tr><td>Stop (keeps your files)</td><td><code>docker-stop.bat</code> or <code>./docker-stop.sh</code></td></tr>
+      <tr><td>Follow logs</td><td><code>docker compose logs -f</code></td></tr>
+      <tr><td>Health check</td><td><code>docker compose exec lab python verify_docker.py</code></td></tr>
+      <tr><td>After a reboot</td><td>Start Docker Desktop, then <code>docker compose up -d</code> — no rebuild needed</td></tr>
+    </tbody>
+  </table>
+  <div class="note tip">
+    <strong>Your work is safe</strong>
+    Stopping never deletes participant files, notebooks, models or caches — they live in the repo folder and named volumes. Only a full <code>docker compose down -v</code> clears caches (still keeps your files).
+  </div>
+  <div class="note warn">
+    <strong>Port 8000 taken?</strong>
+    Stop the conflicting program, or start the lab on another port: <code>HOST_PORT=8001 ./docker-start.sh</code> (Mac/Linux), then open <code>http://localhost:8001</code>.
+  </div>
+  <div class="note tip">
+    <strong>Apple Silicon Macs</strong>
+    Docker runs the image via Rosetta emulation (enable it in Docker Desktop → Settings → General). If that's too slow, use the native Mac setup on the <strong>Mac &amp; Linux</strong> tab instead.
+  </div>
+
+  <p>Full reference (camera details, model downloads, Jupyter, every error message): <a href="https://github.com/learnermaker/physical-ai-lab/blob/main/DOCKER_SETUP.md" target="_blank">DOCKER_SETUP.md</a> in the repo.</p>
+
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════
      QUICK START
 ════════════════════════════════════════════════════════════ -->
-<div id="tab-quick" class="tab-panel active">
+<div id="tab-quick" class="tab-panel">
 
-  <p>The short version: double-click <code>setup.bat</code> and wait. The script handles everything and opens the browser when it's done. The steps below are just there in case you want to know what's happening.</p>
+  <div class="note tip">
+    <strong>Want the easy route?</strong>
+    The <strong>Docker Setup</strong> tab needs no Python installation at all — start there unless you specifically need a native install.
+  </div>
+
+  <p>The short version (native install): double-click <code>setup.bat</code> and wait. The script handles everything and opens the browser when it's done. The steps below are just there in case you want to know what's happening.</p>
 
   <h2>Before you start</h2>
   <ul class="check">
@@ -481,8 +573,9 @@ Setup complete: 13/14 checks passed</code></pre>
     <li><code>assets/hand_landmarker.task</code> — MediaPipe hand landmark model (~8 MB)</li>
     <li><code>models/sac-HalfCheetah-v5.zip</code> — pre-trained SAC agent for Module 2 (~3 MB, from HuggingFace)</li>
     <li><code>assets/fallback_hand_demo.mp4</code> — demo video for no-webcam participants (copied from the repo)</li>
+    <li><code>frontend/assets/hand_landmarker.task</code> — browser-served copy of the hand model for Modules 1 &amp; 4 (copied automatically)</li>
   </ul>
-  <p>All three are idempotent — safe to re-run, skips anything already present.</p>
+  <p>All four are idempotent — safe to re-run, skips anything already present.</p>
 
   <h2>8. Verify</h2>
   <pre><code><span class="kw">python</span> verify_install.py</code></pre>
@@ -518,12 +611,15 @@ Setup complete: 13/14 checks passed</code></pre>
 ════════════════════════════════════════════════════════════ -->
 <div id="tab-day" class="tab-panel">
 
-  <p>If setup is done, two commands get you running:</p>
-  <pre><code><span class="c"># Option A — terminal (recommended)</span>
+  <p>If setup is done, getting running takes seconds. Pick the route you set up with:</p>
+  <pre><code><span class="c"># Option A — Docker (recommended): double-click docker-start.bat
+# (Windows) or run ./docker-start.sh (Mac/Linux)</span>
+
+<span class="c"># Option B — native terminal</span>
 <span class="kw">.venv\Scripts\activate</span>
 <span class="kw">python</span> api/server.py
 
-<span class="c"># Option B — double-click setup.bat again.
+<span class="c"># Option C — double-click setup.bat again.
 # It detects the .venv and skips straight to launching the server.</span></code></pre>
   <p>Open <strong>http://localhost:8000</strong> in Chrome or Edge. That's the hub — everything runs from there.</p>
 
@@ -682,6 +778,24 @@ Setup complete: 13/14 checks passed</code></pre>
 <span class="c"># Restart, open Ubuntu, then run: bash setup.sh</span></code></pre>
     <p><strong>Regular x86-64 Windows</strong>: Usually a missing C++ runtime. Install it:</p>
     <pre><code><span class="kw">winget install</span> Microsoft.VCRedist.2015+.x64</code></pre>
+  </div>
+
+  <h2>Docker</h2>
+
+  <div class="issue">
+    <h3>Docker daemon is not running / docker command not found</h3>
+    <p>Install <a href="https://www.docker.com/products/docker-desktop/" target="_blank">Docker Desktop</a> and make sure it's started (whale icon → Running). Then re-run <code>docker-start.bat</code> (or <code>./docker-start.sh</code>). If <code>docker compose</code> is unrecognised, update Docker Desktop — the lab needs Compose v2.</p>
+  </div>
+
+  <div class="issue">
+    <h3>Lab didn't open / backend not responding</h3>
+    <p>The launcher waits up to 90 seconds — the first start is slow while the image builds. If it still fails, check the logs:</p>
+    <pre><code><span class="kw">docker compose logs</span> <span class="fl">--tail=100</span></code></pre>
+  </div>
+
+  <div class="issue">
+    <h3>Port 8000 is already in use (Docker)</h3>
+    <p>Stop the conflicting program, or start the lab on another port: <code>HOST_PORT=8001 ./docker-start.sh</code> (Mac/Linux), then open <code>http://localhost:8001</code>.</p>
   </div>
 
   <h2>Hub / browser</h2>
