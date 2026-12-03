@@ -1,7 +1,7 @@
 # Workshop Python dependencies
 # Install AFTER: pip install torch==2.14.0+cpu --index-url https://download.pytorch.org/whl/cpu
 
-numpy==2.2.4
+numpy==1.26.4  # must stay <2: mediapipe==0.10.21 declares numpy<2 (pip rejects numpy 2.x)
 mujoco>=3.1,<4.0
 gymnasium[classic_control,mujoco]>=1.0,<2.0
 stable-baselines3>=2.3,<3.0

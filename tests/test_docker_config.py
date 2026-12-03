@@ -5,7 +5,8 @@ These tests run WITHOUT Docker. They lock the participant-facing contract so a
 future edit cannot silently break it:
   - localhost-only port binding, no privileged mode, no docker socket
   - Dockerfile essentials (3.12 base, headless MuJoCo, non-root, healthcheck)
-  - requirements.txt / environment.yml mediapipe consistency (Tasks + Solutions APIs)
+  - requirements.txt / environment.yml mediapipe + numpy consistency
+    (Tasks + Solutions APIs; mediapipe 0.10.21 requires numpy<2)
   - model asset wiring (download script, gitkeep placeholders, fallback video)
   - startup scripts (Compose v2, health polling, correct URLs)
   - FastAPI server container-readiness (PORT env, 0.0.0.0 bind, health routes)
@@ -97,10 +98,10 @@ def test_dockerfile_no_secrets_and_pinned_torch():
 # Dependency consistency (requirements.txt vs environment.yml)
 # ---------------------------------------------------------------------------
 
-def _mediapipe_pin(line_source: str) -> str | None:
+def _version_pin(package: str, line_source: str) -> str | None:
     for line in line_source.splitlines():
-        if "mediapipe" in line:
-            m = re.search(r"mediapipe\s*([<>=!]+[^#\s]*)", line)
+        if package in line:
+            m = re.search(rf"{re.escape(package)}\s*([<>=!]+[^#\s]*)", line)
             if not m:
                 return "UNPARSEABLE:" + line.strip()
             spec = m.group(1)
@@ -110,11 +111,19 @@ def _mediapipe_pin(line_source: str) -> str | None:
 
 
 def test_mediapipe_pinned_consistently():
-    req_pin = _mediapipe_pin(_read("requirements.txt"))
-    env_text = _read("environment.yml")
-    env_pin = _mediapipe_pin(env_text)
+    req_pin = _version_pin("mediapipe", _read("requirements.txt"))
+    env_pin = _version_pin("mediapipe", _read("environment.yml"))
     assert req_pin == "0.10.21", f"requirements.txt must pin mediapipe==0.10.21, got {req_pin}"
     assert env_pin == "0.10.21", f"environment.yml must match (Tasks + Solutions APIs), got {env_pin}"
+
+
+def test_numpy_pinned_below_mediapipe_ceiling():
+    # mediapipe==0.10.21 declares numpy<2 — a numpy 2.x pin makes the whole
+    # install unresolvable (pip rejects it outright).
+    req_pin = _version_pin("numpy", _read("requirements.txt"))
+    env_pin = _version_pin("numpy", _read("environment.yml"))
+    assert req_pin == "1.26.4", f"requirements.txt must pin numpy==1.26.4, got {req_pin}"
+    assert env_pin == "1.26.4", f"environment.yml must match, got {env_pin}"
 
 
 def test_environment_yml_has_backend_deps():
