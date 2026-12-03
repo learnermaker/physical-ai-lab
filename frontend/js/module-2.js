@@ -34,8 +34,16 @@
     if (es) { es.close(); es = null; }
     clearTimeout(reconnectTimer);
     status.textContent = 'Connecting\u2026';
-    es = new EventSource(`/api/simulation/stream?action=${currentAction()}`);
+    // Stop any existing worker first so the lock is free before we connect
+    fetch('/api/simulation/stop', { method: 'POST', signal: AbortSignal.timeout(1000) })
+      .catch(() => {})
+      .finally(() => {
+        es = new EventSource(`/api/simulation/stream?action=${currentAction()}`);
+        _bindEs();
+      });
+  }
 
+  function _bindEs() {
     es.onmessage = (e) => {
       // Frames are tagged "gpu|<b64>" or "software|<b64>" by the server.
       const pipeIdx = e.data.indexOf('|');
@@ -46,12 +54,9 @@
       frameImg.src = src;
       if (overlay.open) overlayImg.src = src;   // keep dialog fresh while open
 
-      // Detect the "Simulation busy" sentinel frame — stop auto-retrying,
-      // show a plain stop state so the user clicks Start themselves after
-      // stopping any other active stream.
-      // The busy frame is small (~4k b64); real status frames are 15k+.
-      // We check frame size before updating status so there's no race.
-      if (b64.length < 8000) {
+      // Detect the "Simulation busy" sentinel frame — tagged "software|" with
+      // a specific small size. Use both the tag and size to avoid false positives.
+      if (renderMode === 'software' && b64.length < 8000) {
         // Small frame = busy sentinel — stop the retry loop immediately
         isRunning = false;
         startBtn.disabled  = false;
@@ -122,14 +127,17 @@
     t1Input.value = '0'; t1Val.textContent = '0.00';
   });
 
-  // Sliders — debounced stream reconnect
-  let debounce = null;
+  // Sliders — send action update directly without reconnecting
   function onSliderChange() {
     t0Val.textContent = parseFloat(t0Input.value).toFixed(2);
     t1Val.textContent = parseFloat(t1Input.value).toFixed(2);
     if (!isRunning) return;
-    clearTimeout(debounce);
-    debounce = setTimeout(openStream, 120);
+    fetch('/api/simulation/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: [parseFloat(t0Input.value), parseFloat(t1Input.value)] }),
+      signal: AbortSignal.timeout(300),
+    }).catch(() => {});
   }
   t0Input.addEventListener('input', onSliderChange);
   t1Input.addEventListener('input', onSliderChange);

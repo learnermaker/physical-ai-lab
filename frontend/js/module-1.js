@@ -11,7 +11,7 @@
 // MediaPipe CDN constants
 // ---------------------------------------------------------------------------
 const MEDIAPIPE_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/';
-const MODEL_URL     = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task';
+const MODEL_URL     = '/assets/hand_landmarker.task';
 
 
 // ---------------------------------------------------------------------------
@@ -126,11 +126,8 @@ const mediapipeHandler = (() => {
       const filesetResolver = await FilesetResolver.forVisionTasks(MEDIAPIPE_CDN + 'wasm');
       handLandmarker = await HandLandmarker.createFromOptions(filesetResolver, {
         baseOptions:    { modelAssetPath: MODEL_URL },
-        runningMode:    'LIVE_STREAM',
+        runningMode:    'VIDEO',
         numHands:       2,
-        resultCallback: (result) => {
-          _processResult(result);
-        }
       });
       const canvas = webcamManager.getCanvas();
       drawingUtils = new DrawingUtils(canvas.getContext('2d'));
@@ -151,9 +148,9 @@ const mediapipeHandler = (() => {
     }
 
     const lm = result.landmarks[0];
-    const tThumb  = computeAngle(lm[0].x, lm[0].y, lm[1].x, lm[1].y, lm[2].x, lm[2].y);
-    const tIndex  = computeAngle(lm[0].x, lm[0].y, lm[5].x, lm[5].y, lm[6].x, lm[6].y);
-    const tMiddle = computeAngle(lm[0].x, lm[0].y, lm[9].x, lm[9].y, lm[10].x, lm[10].y);
+    const tThumb  = computeAngle(lm[0].x, lm[0].y, lm[2].x,  lm[2].y, lm[4].x,  lm[4].y);
+    const tIndex  = computeAngle(lm[0].x, lm[0].y, lm[5].x,  lm[5].y, lm[8].x,  lm[8].y);
+    const tMiddle = computeAngle(lm[0].x, lm[0].y, lm[9].x,  lm[9].y, lm[12].x, lm[12].y);
     stateVec.textContent =
       `[${tThumb.toFixed(1)}, ${tIndex.toFixed(1)}, ${tMiddle.toFixed(1)}]`;
   }
@@ -177,20 +174,14 @@ const mediapipeHandler = (() => {
     if (ts <= lastTs) return;
     lastTs = ts;
 
-    if (_demoMode) {
-      // VIDEO mode: detectForVideo returns results synchronously
-      const result = handLandmarker.detectForVideo(video, ts);
-      if (result) _processResult(result);
-    } else {
-      // LIVE_STREAM mode: fire-and-forget, result arrives via resultCallback
-      handLandmarker.detectForVideo(video, ts);
-    }
+    const result = handLandmarker.detectForVideo(video, ts);
+    if (result) _processResult(result);
   }
 
   async function start() {
     startBtn.disabled = true;
     try {
-      await _init();                      // no-op if already loaded
+      await _init();
       await webcamManager.start(onFrame);
       stopBtn.disabled = false;
     } catch (err) {
@@ -221,9 +212,7 @@ const mediapipeHandler = (() => {
     statusEl.textContent = 'Loading model\u2026';
     try {
       await _init();
-      // Switch to VIDEO mode for the demo file — detectForVideo returns synchronously,
-      // which works reliably with a <video src=...> element (no async callback needed).
-      await handLandmarker.setOptions({ runningMode: 'VIDEO' });
+      // VIDEO mode works for both webcam and demo file — no setOptions needed
       _demoMode = true;
       await webcamManager.startDemo(onFrame);
       stopBtn.disabled = false;

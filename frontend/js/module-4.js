@@ -15,7 +15,7 @@
 
 (() => {
   const MEDIAPIPE_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/';
-  const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task';
+  const MODEL_URL = '/assets/hand_landmarker.task';
 
   // Throttle action POSTs — send at most once per ACTION_INTERVAL_MS
   const ACTION_INTERVAL_MS = 80;
@@ -28,6 +28,7 @@
   let rafId         = null;
   let lastActionTs  = 0;      // last time we POSTed an action
   let _demoMode     = false;  // true when demo video running (VIDEO mode, synchronous)
+  let _lastTs       = 0;      // strictly increasing timestamp for MediaPipe
 
   const video    = document.getElementById('m4-video');
   const canvas   = document.getElementById('m4-canvas');
@@ -36,6 +37,20 @@
   const startBtn = document.getElementById('m4-start-btn');
   const stopBtn  = document.getElementById('m4-stop-btn');
   const status   = document.getElementById('m4-status');
+  const torqueDisplay = document.getElementById('m4-torque-display');
+  const t1El     = document.getElementById('m4-t1');
+  const t2El     = document.getElementById('m4-t2');
+
+  function _showTorques(ax, ay) {
+    const fmt = v => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+    t1El.textContent = fmt(ax);
+    t2El.textContent = fmt(ay);
+    torqueDisplay.style.display = '';
+  }
+
+  function _hideTorques() {
+    torqueDisplay.style.display = 'none';
+  }
 
   // --- Simulation stream ---------------------------------------------------
 
@@ -48,7 +63,8 @@
       simImg.src = 'data:image/jpeg;base64,' + b64;
     };
     simEs.onerror = () => {
-      status.textContent = 'Simulation stream error \u2014 click Stop then Start to retry.';
+      // Don't overwrite status — just log. Torque display stays visible.
+      console.warn('Simulation stream error — click Stop then Start to retry.');
     };
   }
 
@@ -83,9 +99,8 @@
   function _actionLabel(ax, ay) {
     const hDir = ax < -0.15 ? 'left' : ax > 0.15 ? 'right' : 'centre';
     const vDir = ay < -0.15 ? 'up'   : ay > 0.15 ? 'down'  : 'centre';
-    const hStr = `${hDir} (${ax >= 0 ? '+' : ''}${ax.toFixed(2)})`;
-    const vStr = `${vDir} (${ay >= 0 ? '+' : ''}${ay.toFixed(2)})`;
-    return `Index tip \u2192 arm torque: ${hStr}, ${vStr}`;
+    const fmt  = v => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+    return `\u03c41=${fmt(ax)} (${hDir})  \u03c42=${fmt(ay)} (${vDir})`;
   }
 
   // --- Index fingertip highlight ------------------------------------------
@@ -167,28 +182,8 @@
 
       landmarker = await HandLandmarker.createFromOptions(fs, {
         baseOptions:    { modelAssetPath: MODEL_URL },
-        runningMode:    'LIVE_STREAM',
+        runningMode:    'VIDEO',
         numHands:       1,
-        resultCallback: (result) => {
-          const hands = result.hand_landmarks ?? result.landmarks;
-          latestHands = (hands && hands.length > 0) ? hands : null;
-
-          if (!latestHands) return;
-
-          const lm8 = latestHands[0][8];   // index fingertip
-          const ax  = lm8.x * 2 - 1;
-          const ay  = lm8.y * 2 - 1;
-
-          // Throttle action POSTs
-          const now = performance.now();
-          if (now - lastActionTs > ACTION_INTERVAL_MS) {
-            lastActionTs = now;
-            sendAction(ax, ay);
-          }
-
-          status.textContent = _actionLabel(ax, ay);
-          _showHint(true);
-        }
       });
 
       landmarker._du  = drawingUtils;
@@ -214,31 +209,29 @@
       }
 
       // 3. Submit for detection
-      if (_demoMode) {
-        // VIDEO mode: detectForVideo returns synchronously
-        const result = landmarker.detectForVideo(video, performance.now());
-        if (result) {
-          const hands = result.hand_landmarks ?? result.landmarks;
-          latestHands = (hands && hands.length > 0) ? hands : null;
-          if (latestHands) {
-            const lm8 = latestHands[0][8];
-            const ax  = lm8.x * 2 - 1;
-            const ay  = lm8.y * 2 - 1;
-            const now = performance.now();
-            if (now - lastActionTs > ACTION_INTERVAL_MS) {
-              lastActionTs = now;
-              sendAction(ax, ay);
-            }
-            status.textContent = _actionLabel(ax, ay);
-            _showHint(true);
-          } else {
-            status.textContent = 'Demo video running \u2014 point your index finger at the camera.';
-            _showHint(false);
-          }
+      const ts = Math.max(performance.now(), _lastTs + 1);
+      _lastTs = ts;
+      const result = landmarker.detectForVideo(video, ts);
+      if (result) {
+        const hands = result.hand_landmarks ?? result.landmarks;
+        latestHands = (hands && hands.length > 0) ? hands : null;
+      }
+
+      if (latestHands) {
+        const lm8 = latestHands[0][8];
+        const ax  = lm8.x * 2 - 1;
+        const ay  = lm8.y * 2 - 1;
+        const now = performance.now();
+        if (now - lastActionTs > ACTION_INTERVAL_MS) {
+          lastActionTs = now;
+          sendAction(ax, ay);
         }
+        _showTorques(ax, ay);
+        _showHint(true);
       } else {
-        // LIVE_STREAM mode: fire-and-forget, result arrives via resultCallback
-        landmarker.detectForVideo(video, performance.now());
+        if (_demoMode) status.textContent = 'Demo video running \u2014 point your index finger at the camera.';
+        _hideTorques();
+        _showHint(false);
       }
     }
 
@@ -274,15 +267,7 @@
         await initLandmarker();
       }
 
-      // Switch to VIDEO mode for demo path — detectForVideo returns synchronously,
-      // which works reliably with a <video src=...> file (no async callback needed).
-      if (videoSource === 'demo') {
-        await landmarker.setOptions({ runningMode: 'VIDEO' });
-        _demoMode = true;
-      } else {
-        _demoMode = false;
-      }
-
+      _demoMode = videoSource === 'demo';
       running = true;
       stopBtn.disabled = false;
       openSimStream();
@@ -360,8 +345,10 @@
 
     latestHands  = null;
     lastActionTs = 0;
+    _lastTs      = 0;
     _demoMode    = false;
     _showHint(false);
+    _hideTorques();
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     status.textContent = 'Stopped.';

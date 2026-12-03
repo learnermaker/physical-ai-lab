@@ -25,6 +25,7 @@ conda-meta/
 
 # Workshop large binaries (downloaded by setup.bat / setup.sh)
 assets/*.task
+frontend/assets/*.task
 assets/*.mp4
 assets/*.avi
 assets/*.mov

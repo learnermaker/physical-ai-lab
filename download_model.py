@@ -6,8 +6,11 @@ Called by setup.bat (step 7) and setup.sh (step 7) on a fresh clone.
 Assets downloaded:
   1. assets/hand_landmarker.task  (~8 MB)   — MediaPipe hand landmark model
   2. models/sac-HalfCheetah-v5.zip (~3 MB)  — pre-trained SAC policy for Module 2
+  3. frontend/assets/hand_landmarker.task   — served copy of (1) for the
+     browser MediaPipe Tasks API (Modules 1 and 4 fetch /assets/*.task,
+     which the FastAPI server serves from frontend/)
 
-Both files are safe to re-download (idempotent — skipped if already present).
+All steps are idempotent — skipped if the destination already exists.
 """
 import urllib.request
 import ssl
@@ -44,6 +47,17 @@ SAC_DEST = REPO_ROOT / "models" / "sac-HalfCheetah-v5.zip"
 # ---------------------------------------------------------------------------
 DEMO_SRC  = REPO_ROOT / "frontend" / "assets" / "fallback_hand_demo.mp4"
 DEMO_DEST = REPO_ROOT / "assets" / "fallback_hand_demo.mp4"
+
+# ---------------------------------------------------------------------------
+# 4. frontend/assets/hand_landmarker.task
+#    Browser-served copy of the model downloaded in step 1. Modules 1 and 4
+#    load it via fetch('/assets/hand_landmarker.task'), which the FastAPI
+#    server serves from frontend/. Copied (not moved) so native Python
+#    scripts keep using assets/hand_landmarker.task.
+# ---------------------------------------------------------------------------
+LANDMARKER_FRONTEND_DEST = (
+    REPO_ROOT / "frontend" / "assets" / "hand_landmarker.task"
+)
 
 
 def _download(url: str, dest: Path, label: str) -> bool:
@@ -102,6 +116,8 @@ def main() -> int:
     ok &= _download(LANDMARKER_URL, LANDMARKER_DEST, "hand_landmarker.task")
     ok &= _download(SAC_URL,        SAC_DEST,        "sac-HalfCheetah-v5.zip")
     ok &= _copy_local(DEMO_SRC,     DEMO_DEST,       "assets/fallback_hand_demo.mp4")
+    ok &= _copy_local(LANDMARKER_DEST, LANDMARKER_FRONTEND_DEST,
+                       "frontend hand_landmarker.task")
     return 0 if ok else 1
 
 
