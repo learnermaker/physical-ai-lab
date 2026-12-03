@@ -27,6 +27,7 @@ __pycache__/
 # Downloaded workshop assets — mounted at runtime, not baked in.
 # .gitkeep files are kept so the directories exist in the image.
 assets/*.task
+frontend/assets/*.task
 assets/*.mp4
 assets/*.avi
 assets/*.mov

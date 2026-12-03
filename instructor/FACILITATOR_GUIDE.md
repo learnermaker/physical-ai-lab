@@ -164,7 +164,7 @@ python modules\04_perception_to_action\01_hand_to_reacher.py
 
 Move your index finger while participants watch the arm respond. Point out the status text and the distance-to-target reading. Show the "No hand detected — holding position" message by briefly moving your hand out of frame.
 
-The Module 4 panel in the hub does the same thing in the browser — both approaches work fine.
+The Module 4 panel in the hub does the same thing in the browser — live torques appear in the dedicated τ1/τ2 readout box. Both approaches work fine.
 
 Participants open `exercise.py` — add landmark 4 (thumb tip) as a third control channel. Allow ~15 minutes. Ask a couple of people to demo on the projector.
 

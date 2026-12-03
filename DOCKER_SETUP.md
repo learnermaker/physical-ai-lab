@@ -111,6 +111,7 @@ What gets downloaded (all idempotent):
 | `hand_landmarker.task` (MediaPipe) | ~8 MB | `assets/` |
 | `sac-HalfCheetah-v5.zip` (pre-trained SAC) | ~3 MB | `models/` |
 | `fallback_hand_demo.mp4` (copied from `frontend/assets/`) | small | `assets/` |
+| `hand_landmarker.task` (browser-served copy for Modules 1 & 4) | ~8 MB | `frontend/assets/` (gitignored, auto-copied) |
 
 Existing files are not re-downloaded. Failures print an actionable error — re-run when network is back. Large models are never baked into the image and never committed to Git.
 

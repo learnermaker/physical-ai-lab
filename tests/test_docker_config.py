@@ -144,6 +144,22 @@ def test_model_assets_wired():
     assert (REPO_ROOT / "frontend" / "assets" / "fallback_hand_demo.mp4").exists()
 
 
+def test_browser_model_copy_wired():
+    # Modules 1 & 4 fetch /assets/hand_landmarker.task, which the server serves
+    # from frontend/. download_model.py must copy it there (it is gitignored).
+    dl = _read("download_model.py")
+    assert "LANDMARKER_FRONTEND_DEST" in dl
+    for name in ("module-1.js", "module-4.js"):
+        js = _read(f"frontend/js/{name}")
+        assert "/assets/hand_landmarker.task" in js, name
+    gi = _read(".gitignore")
+    assert "frontend/assets/*.task" in gi, "8 MB model copy must stay out of git"
+    for ignore_name, text, needle in (
+        ("dockerignore", _read(".dockerignore"), "frontend/assets/*.task"),
+    ):
+        assert needle in text, f".{ignore_name} should exclude the served model copy"
+
+
 def test_dockerignore_keeps_secrets_and_assets_out():
     di = _read(".dockerignore")
     for needle in [".env", ".venv/", "assets/*.task", "assets/*.mp4", "models/*.zip", "__pycache__/"]:

@@ -214,29 +214,23 @@ python api/server.py
 
 ---
 
-## 11. mediapipe 1.0.0 `mp.solutions.drawing_utils` Not Available
+## 11. `mp.solutions` Not Available (`AttributeError: module 'mediapipe' has no attribute 'solutions'`)
 
 **Symptom:** `AttributeError: module 'mediapipe' has no attribute 'solutions'` when running any module that imports `mp.solutions.drawing_utils` or `mp.solutions.hands`.
 
-**Cause:** The `mediapipe.solutions` namespace was part of the legacy API retired by Google in March 2023. It is not present in `mediapipe==1.0.0`. The workshop uses the current Tasks API (`mp.tasks.vision.HandLandmarker`) and direct OpenCV drawing — this error only occurs if a participant has copy-pasted older tutorial code.
+**Cause:** The `mediapipe.solutions` namespace was removed in `mediapipe>=0.10.22` (and is absent from `1.x`). Five workshop scripts genuinely use it (`modules/01_perception/*`, `modules/04_perception_to_action/*` use `mp.solutions.hands.HAND_CONNECTIONS` for drawing), so the lab pins `mediapipe==0.10.21` — the last version with **both** the Tasks API (`mp.tasks.vision.HandLandmarker`) and `mp.solutions` — in `requirements.txt` and `environment.yml`. This error means a different mediapipe got installed (e.g. `1.0.0` via conda defaults, or a `pip install mediapipe` upgrade past the pin).
 
-**Fix:** The workshop's own `exercise.py` files already use the current API and direct OpenCV drawing. Point the participant to the workshop code instead of the older snippet.
+**Fix:** Reinstall the pinned stack:
 
 ```bat
 .venv\Scripts\activate
 python -c "import mediapipe; print(mediapipe.__version__)"
 ```
-# Expected output: 1.0.0
-
-# The workshop drawing pattern to use instead of mp.solutions.drawing_utils:
-python -c "
-import cv2
-import numpy as np
-# Direct OpenCV drawing — no mp.solutions needed
-frame = np.zeros((480, 640, 3), dtype=np.uint8)
-cv2.circle(frame, (320, 240), 5, (0, 255, 0), -1)
-print('OpenCV drawing works correctly')
-"
+# Expected output: 0.10.21 (if you see 1.0.0 or >= 0.10.22, reinstall:)
+```bat
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -c "import mediapipe as mp; print(mp.solutions.hands.HAND_CONNECTIONS)"
 ```
 
 ---
@@ -250,6 +244,8 @@ print('OpenCV drawing works correctly')
 [make_env] Created 'Reacher-v5' with render_mode='rgb_array'
 [simulation_stream] render() failed: gladLoadGL error — switching to status frame mode
 ```
+
+(Note: `make_env` now starts its fallback chain at the *requested* mode, so the server — which requests `"rgb_array"` — goes straight to `rgb_array` without probing `"human"` first. The `human`-failure line above only appears for callers that request `"human"`.)
 
 **Cause:** On Windows machines without a functioning OpenGL driver (no GPU or virtualised display), `gym.make('Reacher-v5', render_mode='human')` succeeds but then crashes with an `OSError: access violation` at the first `env.reset()` call when GLFW tries to open a window. The older `_is_render_error` predicate did not recognise `"access violation"` or `mujoco.FatalError: gladLoadGL error` as render-related exceptions, so the fallback chain was never triggered and the async generator died silently — causing the SSE connection to close immediately.
 
@@ -277,7 +273,7 @@ curl -N "http://localhost:8000/api/simulation/stream?action=0,0" | head -c 200
 
 **Cause:** The background training thread called `make_env("CartPole-v1", render_mode=None)`. On machines without OpenGL, `make_env` triggers its fallback probe — which calls `env.reset()` on the `"human"` mode environment. That reset call opens a GLFW window, which crashes with an access violation inside the daemon thread. The thread dies silently; the queue it was supposed to write to never receives any events; the SSE progress stream blocks on `queue.get(timeout=30)` indefinitely.
 
-**Fix (already applied in `api/server.py`):** The `_run_training` function now calls `gym.make("CartPole-v1", render_mode=None)` directly (bypassing `make_env` and its GLFW probe entirely) since RL training never needs rendered frames. A `try/except` around `model.learn()` now also signals `{"done": True, "error": ...}` to the queue if training fails, preventing the SSE stream from blocking forever.
+**Fix (already applied in `api/server.py`):** The `_run_training` function now calls `gym.make("CartPole-v1", render_mode=None)` directly (bypassing `make_env` and its GLFW probe entirely) since RL training never needs rendered frames. A `try/except` around `model.learn()` now also signals `{"done": True, "error": ...}` to the queue if training fails, preventing the SSE stream from blocking forever. (Separately, `make_env` with `render_mode=None` now short-circuits to a single `None` attempt with no human-mode probe at all.)
 
 ```bash
 # Verify training starts and produces data (look for timestep events):
