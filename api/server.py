@@ -347,14 +347,15 @@ def _make_status_frame(obs: np.ndarray, action: np.ndarray, step: int) -> str:
 
     theta1 = math.atan2(sin1, cos1)
     theta2 = math.atan2(sin2, cos2)
-    L = 0.1
+    L1 = 0.1   # link1 length (shoulder → elbow)
+    L2 = 0.11  # link2 length (elbow → fingertip, includes fingertip geom offset)
 
     shoulder  = (0.0, 0.0)
-    elbow     = (L * math.cos(theta1),
-                 L * math.sin(theta1))
+    elbow     = (L1 * math.cos(theta1),
+                 L1 * math.sin(theta1))
     # Forward kinematics: fingertip = shoulder + link1 + link2
-    finger_x  = L * math.cos(theta1) + L * math.cos(theta1 + theta2)
-    finger_y  = L * math.sin(theta1) + L * math.sin(theta1 + theta2)
+    finger_x  = L1 * math.cos(theta1) + L2 * math.cos(theta1 + theta2)
+    finger_y  = L1 * math.sin(theta1) + L2 * math.sin(theta1 + theta2)
     # Scalar distance is simply the norm of the relative vector from obs
     dist      = math.hypot(rel_x, rel_y)
 
@@ -364,7 +365,7 @@ def _make_status_frame(obs: np.ndarray, action: np.ndarray, step: int) -> str:
     pt  = w2p(target_x, target_y)
 
     # ── reach radius hint ───────────────────────────────────────────────────
-    r_reach = int(2 * L * SCALE)
+    r_reach = int((L1 + L2) * SCALE)
     draw.ellipse(
         [OX - r_reach, OY - r_reach, OX + r_reach, OY + r_reach],
         outline=(35, 40, 60), width=1
@@ -510,6 +511,9 @@ async def simulation_stream(action: str = Query("0.0,0.0")):
     # Set initial action on the module-level array
     _sim_action[:] = np.clip(np.array(parts, dtype=np.float32), -1.0, 1.0)
 
+    # Clear any lingering stop signal from a previous session before starting
+    _sim_stop.clear()
+
     # Sentinel objects for inter-thread signalling
     _STOP  = object()
     _ERROR = object()
@@ -545,8 +549,7 @@ async def simulation_stream(action: str = Query("0.0,0.0")):
             frame_queue.put(_STOP)
             return
 
-        # We hold the lock — clear the stop event so this worker runs cleanly.
-        _sim_stop.clear()
+        # We hold the lock — proceed.
 
         env = None
         try:

@@ -122,9 +122,16 @@ def make_env(env_id: str, render_mode: str = "human") -> gym.Env:
     When a fallback mode succeeds, the message printed is::
 
         [make_env] render_mode='human' failed — using 'rgb_array'
+
+    The fallback chain starts at the *requested* mode, so callers that
+    already know what they need (e.g. ``render_mode="rgb_array"`` for a
+    headless server) never get silently downgraded to an earlier mode.
     """
     requested_mode = render_mode
-    modes = ["human", "rgb_array", None]
+    _all_modes = ["human", "rgb_array", None]
+    # Start the fallback chain from the requested mode, not always from "human"
+    start = _all_modes.index(render_mode) if render_mode in _all_modes else 0
+    modes = _all_modes[start:]
 
     for mode in modes:
         env = None
