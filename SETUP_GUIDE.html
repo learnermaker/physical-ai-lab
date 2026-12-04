@@ -298,7 +298,7 @@
 <header>
   <p class="eyebrow">For participants and self-guided learners</p>
   <h1>Physical AI Lab<br>Setup Guide</h1>
-  <p class="sub">Everything you need to go from a fresh machine to running the lab hub — usually under 15 minutes. <strong>Docker is the recommended route</strong> (no Python install needed).</p>
+  <p class="sub">Everything you need to go from a fresh machine to running the lab hub — usually under 15 minutes. Pick your route: <strong>Docker</strong> (recommended), <strong>AI Agent</strong>, or <strong>classic Python install</strong> — see the tabs.</p>
   <span class="by">Written by Jim Seelan</span>
 </header>
 
@@ -321,6 +321,7 @@
 <!-- ── TABS ──────────────────────────────────────────────────── -->
 <div class="tabs">
   <button class="tab-btn active" onclick="showTab('docker')">Docker Setup</button>
+  <button class="tab-btn" onclick="showTab('agent')">AI Agent Setup</button>
   <button class="tab-btn" onclick="showTab('day')">Start the Lab</button>
   <button class="tab-btn" onclick="showTab('quick')">Quick Start</button>
   <button class="tab-btn" onclick="showTab('manual')">Manual Setup</button>
@@ -411,6 +412,44 @@
   </div>
 
   <p>Full reference (camera details, model downloads, Jupyter, every error message): <a href="https://github.com/learnermaker/physical-ai-lab/blob/main/DOCKER_SETUP.md" target="_blank">DOCKER_SETUP.md</a> in the repo.</p>
+
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════
+     AI AGENT SETUP
+════════════════════════════════════════════════════════════ -->
+<div id="tab-agent" class="tab-panel">
+
+  <p>Paste <strong>one line</strong> into Copilot, Codex, Claude, Cursor or any coding agent with this repo folder open:</p>
+  <pre><code>Clone https://github.com/learnermaker/physical-ai-lab, read AGENTS.md, and get the lab running via Docker.</code></pre>
+
+  <h2>What the agent will do</h2>
+  <ol class="steps">
+    <li>
+      <div>
+        <div class="step-title">Read <code>AGENTS.md</code></div>
+        <p>Run instructions, hard dependency pins and verification commands — all in one short file the agent follows on its own.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div class="step-title">Start the lab via Docker</div>
+        <p><code>docker-start.bat</code> / <code>./docker-start.sh</code>, then open <a href="http://localhost:8000" target="_blank">http://localhost:8000</a>.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div class="step-title">Verify</div>
+        <p><code>docker compose exec lab python verify_docker.py</code> — the agent fixes any failures before handing back to you.</p>
+      </div>
+    </li>
+  </ol>
+  <div class="note tip">
+    <strong>Prefer native Python?</strong>
+    Tell the agent "use the native setup instead" — <code>AGENTS.md</code> covers both routes.
+  </div>
+  <p>Agent instructions live in <a href="https://github.com/learnermaker/physical-ai-lab/blob/main/AGENTS.md" target="_blank">AGENTS.md</a> in the repo.</p>
 
 </div>
 

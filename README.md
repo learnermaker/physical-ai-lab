@@ -18,16 +18,20 @@ Every module has a working fallback — no GPU, no dedicated webcam, no Gemini A
 
 ---
 
-## Quick start (recommended: Docker)
+## Quick start — pick one of three routes
 
-No Python installation needed. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), then:
+All routes end at **http://localhost:8000** in Chrome or Edge.
 
-**Windows** — double-click **`docker-start.bat`**
-**macOS / Linux** — `./docker-start.sh`
+1. **AI coding agent** — paste this into Copilot, Codex, Claude or Cursor with the repo open:
+   `Clone https://github.com/learnermaker/physical-ai-lab, read AGENTS.md, and get the lab running via Docker.`
+   Agent instructions live in [AGENTS.md](AGENTS.md).
+2. **Docker (recommended)** — no Python installation needed. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), then:
 
-Then open **http://localhost:8000** in Chrome or Edge.
+   **Windows** — double-click **`docker-start.bat`**
+   **macOS / Linux** — `./docker-start.sh`
 
-This runs Python 3.12, PyTorch CPU, MediaPipe, MuJoCo (headless), Gymnasium, Stable-Baselines3, OpenCV and FastAPI inside one container. Your notebooks, edits and downloaded models stay in this folder. See **[DOCKER_SETUP.md](DOCKER_SETUP.md)** for prerequisites, daily usage, camera notes, troubleshooting and platform support.
+   This runs Python 3.12, PyTorch CPU, MediaPipe, MuJoCo (headless), Gymnasium, Stable-Baselines3, OpenCV and FastAPI inside one container. Your notebooks, edits and downloaded models stay in this folder. See **[DOCKER_SETUP.md](DOCKER_SETUP.md)** for prerequisites, daily usage, camera notes, troubleshooting and platform support.
+3. **Native Python install** — see [Native setup](#native-setup-alternative-no-docker) below.
 
 ---
 
@@ -92,6 +96,7 @@ Open **http://localhost:8000** in Chrome or Edge.
 
 | File | Purpose |
 |---|---|
+| `AGENTS.md` | One-page instructions for AI coding agents (Copilot/Codex/Claude/Cursor) |
 | `docker-start.bat` / `docker-start.sh` | Recommended: build, start, health-check and open the lab in Docker |
 | `docker-stop.bat` / `docker-stop.sh` | Stop the container (participant files, models and caches are kept) |
 | `compose.yaml` | Single-service Compose config (localhost-only port, bind-mount + cache volumes) |
